@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Girl A12 - Universe of Love (Fixed)</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --accent: #ff7ab6;
+        --bg1: #0b0210;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        font-family: "Poppins", sans-serif;
+        background: linear-gradient(180deg, #050007 0%, #0b0210 60%);
+        color: #fff;
+        overflow: hidden;
+      }
+      #canvas-holder {
+        position: fixed;
+        inset: 0;
+      }
+
+      /* overlay text */
+      .overlay {
+        position: fixed;
+        top: 24px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 60;
+        text-align: center;
+        pointer-events: none;
+      }
+      .title {
+        font-size: 36px;
+        letter-spacing: 1px;
+        color: #ffdbe9;
+        text-shadow: 0 6px 28px rgba(255, 120, 182, 0.12);
+      }
+      .subtitle {
+        font-size: 14px;
+        color: #ffd9f0;
+        opacity: 0.9;
+        margin-top: 6px;
+      }
+
+      /* popup card */
+      #card {
+        position: fixed;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%) scale(0);
+        width: 92%;
+        max-width: 560px;
+        background: linear-gradient(
+          180deg,
+          rgba(255, 250, 255, 0.98),
+          rgba(255, 240, 248, 0.98)
+        );
+        color: #3b0036;
+        border-radius: 16px;
+        padding: 24px;
+        box-shadow: 0 20px 80px rgba(0, 0, 0, 0.6);
+        z-index: 120;
+        transition: transform 0.36s cubic-bezier(0.2, 0.9, 0.2, 1),
+          opacity 0.36s;
+      }
+      #card.show {
+        transform: translate(-50%, -50%) scale(1);
+      }
+      #card h2 {
+        margin: 0 0 10px;
+        font-size: 20px;
+      }
+      #card p {
+        line-height: 1.5;
+        color: #4e003e;
+      }
+      #card .close {
+        margin-top: 14px;
+        background: var(--accent);
+        color: white;
+        border: none;
+        padding: 10px 14px;
+        border-radius: 10px;
+        cursor: pointer;
+      }
+
+      /* small UI hints */
+      .hint {
+        position: fixed;
+        right: 16px;
+        bottom: 16px;
+        background: linear-gradient(
+          180deg,
+          rgba(255, 255, 255, 0.04),
+          rgba(0, 0, 0, 0.25)
+        );
+        padding: 8px 12px;
+        border-radius: 10px;
+        font-size: 13px;
+        color: #ffdbe9;
+        z-index: 60;
+      }
+
+      /* loading */
+      #loading {
+        position: fixed;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        z-index: 200;
+        font-size: 14px;
+        color: #ffdbe9;
+        background: rgba(0, 0, 0, 0.35);
+        padding: 8px 12px;
+        border-radius: 8px;
+      }
+
+      /* hearts overlay (CSS-created) */
+      .heart {
+        position: fixed;
+        z-index: 50;
+        font-size: 20px;
+        pointer-events: none;
+        opacity: 0.9;
+      }
+
+      @media (max-width: 600px) {
+        .title {
+          font-size: 22px;
+        }
+        .subtitle {
+          font-size: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="canvas-holder"></div>
+
+    <div class="overlay">
+      <div class="title">Girl A12</div>
+      <div class="subtitle">Love you so much — Our shining stars ✨</div>
+    </div>
+
+    <div id="loading">
+      Đang tải cảnh 3D... (hãy đảm bảo 25 ảnh <code>anh_1.jpg</code> →
+      <code>anh_25.jpg</code> trong cùng thư mục)
+    </div>
+
+    <div id="card" role="dialog" aria-hidden="true">
+      <h2>💌 Thiệp Chúc Mừng 20/10</h2>
+      <p id="wishText">
+        Chúc các cô gái xinh đẹp của A12 luôn tươi tắn, tràn đầy niềm vui và tỏa
+        sáng như những vì sao. Cảm ơn vì đã làm cho tuổi học trò của chúng ta
+        ngọt ngào và đáng nhớ. Mãi yêu các bạn! 💖
+      </p>
+      <button class="close" id="closeCard">Đóng</button>
+    </div>
+
+    <div class="hint">
+      Nhấn vào quả cầu trung tâm để mở thiệp 💝 • Phím cách để mở thiệp
+    </div>
+
+    <!-- audio: bạn bỏ comment và chèn src cho bài nhạc mong muốn -->
+    <audio id="bgAudio" loop autoplay preload="auto">
+      <source src="audio/nhac.mp3" type="audio/mpeg" />
+    </audio>
+
+    <!-- Thư viện Three.js -->
+    <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+    <!-- OrbitControls đúng phiên bản -->
+    <script src="https://unpkg.com/three@0.160.0/examples/js/controls/OrbitControls.js"></script>
+
+    <script>
+      try {
+        // quick check
+        if (typeof THREE === "undefined") {
+          document.getElementById("loading").textContent =
+            "Không tải được thư viện Three.js. Vui lòng bật mạng hoặc mở trang bằng HTTP server (ví dụ: python -m http.server).";
+          console.error("Three.js không được nạp");
+          throw new Error("Three.js not loaded");
+        }
+
+        const holder = document.getElementById("canvas-holder");
+        const scene = new THREE.Scene();
+        const renderer = new THREE.WebGLRenderer({
+          antialias: true,
+          alpha: true,
+        });
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.outputEncoding = THREE.sRGBEncoding;
+        holder.appendChild(renderer.domElement);
+
+        const camera = new THREE.PerspectiveCamera(
+          45,
+          window.innerWidth / window.innerHeight,
+          0.1,
+          5000
+        );
+        camera.position.set(0, 120, 520);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enablePan = false;
+        controls.enableZoom = false;
+        controls.enableRotate = false;
+
+        const ambient = new THREE.AmbientLight(0x404050, 1.1);
+        scene.add(ambient);
+        const point = new THREE.PointLight(0xffb3e6, 3.2, 2000, 2);
+        point.position.set(0, 0, 0);
+        scene.add(point);
+        const rim = new THREE.DirectionalLight(0xff9fe6, 0.6);
+        rim.position.set(-200, 100, 200);
+        scene.add(rim);
+
+        const centerGroup = new THREE.Group();
+        scene.add(centerGroup);
+        const coreGeo = new THREE.SphereGeometry(62, 64, 64);
+        const coreMat = new THREE.MeshStandardMaterial({
+          color: 0xffb6e6,
+          emissive: 0xff8bf5,
+          emissiveIntensity: 1.3,
+          roughness: 0.35,
+          metalness: 0.25,
+        });
+        const core = new THREE.Mesh(coreGeo, coreMat);
+        centerGroup.add(core);
+        const coronaGeo = new THREE.SphereGeometry(88, 32, 32);
+        const coronaMat = new THREE.MeshBasicMaterial({
+          color: 0xffa0e0,
+          transparent: true,
+          opacity: 0.14,
+          blending: THREE.AdditiveBlending,
+        });
+        const corona = new THREE.Mesh(coronaGeo, coronaMat);
+        scene.add(corona);
+        const spriteMap = new THREE.TextureLoader().load(
+          "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEklEQVQIW2P8z/C/HwAE/wN+9IYfAAAAAElFTkSuQmCC"
+        );
+        const spriteMat = new THREE.SpriteMaterial({
+          map: spriteMap,
+          color: 0xffb6e6,
+          transparent: true,
+          opacity: 0.25,
+          blending: THREE.AdditiveBlending,
+        });
+        const sprite = new THREE.Sprite(spriteMat);
+        sprite.scale.set(420, 420, 1);
+        centerGroup.add(sprite);
+
+        const starsCnt = 1600;
+        const starsPos = new Float32Array(starsCnt * 3);
+        for (let i = 0; i < starsCnt; i++) {
+          const r = 800 * Math.pow(Math.random(), 0.8);
+          const theta = Math.random() * Math.PI * 2;
+          const phi = Math.acos(2 * Math.random() - 1);
+          starsPos[i * 3] = Math.sin(phi) * Math.cos(theta) * r;
+          starsPos[i * 3 + 1] = Math.sin(phi) * Math.sin(theta) * r * 0.6;
+          starsPos[i * 3 + 2] = Math.cos(phi) * r;
+        }
+        const starsGeo = new THREE.BufferGeometry();
+        starsGeo.setAttribute(
+          "position",
+          new THREE.BufferAttribute(starsPos, 3)
+        );
+        const starsMat = new THREE.PointsMaterial({
+          size: 1.6,
+          color: 0xffffff,
+          transparent: true,
+          opacity: 0.9,
+        });
+        const starField = new THREE.Points(starsGeo, starsMat);
+        scene.add(starField);
+
+        const loader = new THREE.TextureLoader();
+        const textures = [];
+        let loaded = 0;
+        const total = 25;
+        let sceneStarted = false;
+
+        // safety timer: if not all textures load in X ms, generate placeholders and start anyway
+        const START_TIMEOUT = 6000; // ms
+        const startTimeout = setTimeout(() => {
+          if (!sceneStarted) {
+            console.warn(
+              "Timeout: textures chưa tải xong, khởi động với ảnh thay thế"
+            );
+            // create placeholders until textures length == total
+            while (textures.length < total) {
+              const cvs = document.createElement("canvas");
+              cvs.width = 600;
+              cvs.height = 800;
+              const ctx = cvs.getContext("2d");
+              ctx.fillStyle = "#ffdce6";
+              ctx.fillRect(0, 0, cvs.width, cvs.height);
+              ctx.fillStyle = "#7a004f";
+              ctx.font = "bold 120px Poppins, sans-serif";
+              ctx.textAlign = "center";
+              ctx.fillText(
+                "A" + (textures.length + 1),
+                cvs.width / 2,
+                cvs.height / 2
+              );
+              const tex = new THREE.CanvasTexture(cvs);
+              tex.encoding = THREE.sRGBEncoding;
+              textures.push(tex);
+              loaded++;
+            }
+            initOrbitingPhotos();
+            sceneStarted = true;
+            document.getElementById("loading").style.display = "none";
+          }
+        }, START_TIMEOUT);
+
+        function onTexLoaded() {
+          loaded++;
+          console.log("Loaded texture", loaded + "/" + total);
+          if (loaded === total && !sceneStarted) {
+            clearTimeout(startTimeout);
+            initOrbitingPhotos();
+            sceneStarted = true;
+            document.getElementById("loading").style.display = "none";
+          }
+        }
+
+        // begin loading
+        for (let i = 1; i <= total; i++) {
+          const path = `images/anh_${i}.jpg`;
+          loader.load(
+            path,
+            (tex) => {
+              tex.encoding = THREE.sRGBEncoding;
+              textures.push(tex);
+              onTexLoaded();
+            },
+            undefined,
+            (err) => {
+              console.warn("Không tìm được", path, "-- sẽ dùng placeholder");
+              const cvs = document.createElement("canvas");
+              cvs.width = 600;
+              cvs.height = 800;
+              const ctx = cvs.getContext("2d");
+              ctx.fillStyle = "#ffdce6";
+              ctx.fillRect(0, 0, cvs.width, cvs.height);
+              ctx.fillStyle = "#7a004f";
+              ctx.font = "bold 120px Poppins, sans-serif";
+              ctx.textAlign = "center";
+              ctx.fillText("A" + i, cvs.width / 2, cvs.height / 2);
+              const tex = new THREE.CanvasTexture(cvs);
+              tex.encoding = THREE.sRGBEncoding;
+              textures.push(tex);
+              onTexLoaded();
+            }
+          );
+        }
+
+        // photo group & text
+        const photoGroup = new THREE.Group();
+        scene.add(photoGroup);
+        const textGroup = new THREE.Group();
+        scene.add(textGroup);
+
+        function createTextSprite(text) {
+          const cvs = document.createElement("canvas");
+          const w = 1024,
+            h = 128;
+          cvs.width = w;
+          cvs.height = h;
+          const ctx = cvs.getContext("2d");
+          ctx.clearRect(0, 0, w, h);
+          ctx.fillStyle = "rgba(255,255,255,0.02)";
+          ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = "#ffd9f0";
+          ctx.font = "700 48px Poppins, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.shadowColor = "rgba(255,160,220,0.9)";
+          ctx.shadowBlur = 18;
+          ctx.fillText(text, w / 2, h / 2);
+          const tex = new THREE.CanvasTexture(cvs);
+          tex.encoding = THREE.sRGBEncoding;
+          return tex;
+        }
+
+        const phrase = "Girl A12  •  Love you so much  •  ";
+        const items = 26;
+        for (let i = 0; i < items; i++) {
+          const tex = createTextSprite(phrase);
+          const mat = new THREE.MeshBasicMaterial({
+            map: tex,
+            transparent: true,
+            side: THREE.DoubleSide,
+            opacity: 1,
+          });
+          const geo = new THREE.PlaneGeometry(260, 36);
+          const mesh = new THREE.Mesh(geo, mat);
+          textGroup.add(mesh);
+        }
+
+        const textRadius = 220;
+        function positionTextRing(time) {
+          const tilt = 0.6;
+          textGroup.children.forEach((m, idx) => {
+            const ang = (idx / items) * Math.PI * 2 + time * 0.25;
+            const x = Math.cos(ang) * textRadius;
+            const z = Math.sin(ang) * (textRadius * 0.9);
+            const y = Math.sin(ang * 0.4) * 30;
+            m.position.set(x, y, z);
+            m.lookAt(0, 0, 0);
+            m.rotateX(tilt);
+          });
+        }
+
+        function initOrbitingPhotos() {
+          const planeW = 88,
+            planeH = 120;
+          textures.forEach((tex, i) => {
+            const mat = new THREE.MeshStandardMaterial({
+              map: tex,
+              roughness: 0.65,
+              metalness: 0.02,
+            });
+            const geo = new THREE.PlaneGeometry(planeW, planeH);
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.userData = {
+              radius: 160 + Math.random() * 260,
+              angle: Math.random() * Math.PI * 2,
+              speed: 0.003 + Math.random() * 0.008,
+              tilt: (Math.random() - 0.5) * 0.9,
+            };
+            photoGroup.add(mesh);
+            const ghosts = 6;
+            for (let g = 1; g <= ghosts; g++) {
+              const gm = new THREE.Mesh(
+                geo,
+                new THREE.MeshStandardMaterial({
+                  map: tex,
+                  transparent: true,
+                  opacity: 0.06 + Math.random() * 0.08,
+                })
+              );
+              gm.userData = {
+                radius: mesh.userData.radius * (1 + 0.06 * g),
+                angle: mesh.userData.angle + 0.18 * g,
+                speed: mesh.userData.speed * (0.92 + 0.02 * g),
+                tilt: mesh.userData.tilt,
+              };
+              photoGroup.add(gm);
+            }
+          });
+        }
+
+        // click detection on core
+        const ray = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        function onClick(e) {
+          const rect = renderer.domElement.getBoundingClientRect();
+          mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+          ray.setFromCamera(mouse, camera);
+          const intersects = ray.intersectObject(core);
+          if (intersects.length > 0) {
+            openCard();
+          }
+        }
+        window.addEventListener("click", onClick);
+
+        // open/close card
+        const card = document.getElementById("card");
+        const closeCardBtn = document.getElementById("closeCard");
+        function openCard() {
+          card.classList.add("show");
+          card.setAttribute("aria-hidden", "false");
+        }
+        function closeCard() {
+          card.classList.remove("show");
+          card.setAttribute("aria-hidden", "true");
+        }
+        closeCardBtn.addEventListener("click", closeCard);
+        window.addEventListener("keydown", (e) => {
+          if (e.code === "Space") openCard();
+        });
+
+        // hearts
+        function spawnHeart() {
+          const el = document.createElement("div");
+          el.className = "heart";
+          el.innerText = "💗";
+          const size = 12 + Math.random() * 28;
+          el.style.fontSize = size + "px";
+          el.style.left = 10 + Math.random() * 80 + "vw";
+          el.style.top = 55 + Math.random() * 35 + "vh";
+          el.style.opacity = 0.9;
+          document.body.appendChild(el);
+          const dur = 4000 + Math.random() * 5000;
+          el.animate(
+            [
+              { transform: "translateY(0) scale(1)", opacity: 1 },
+              { transform: "translateY(-360px) scale(0.6)", opacity: 0 },
+            ],
+            { duration: dur, easing: "linear" }
+          );
+          setTimeout(() => el.remove(), dur + 60);
+        }
+        setInterval(spawnHeart, 700);
+
+        // animation
+        let clock = new THREE.Clock();
+        function animate() {
+          requestAnimationFrame(animate);
+          const t = clock.getElapsedTime();
+          core.rotation.y += 0.006 + Math.sin(t * 0.7) * 0.0008;
+          corona.rotation.y -= 0.003 + Math.cos(t * 0.5) * 0.0006;
+          sprite.rotation.y += 0.002;
+          const pulse = 1 + Math.sin(t * 1.8) * 0.06;
+          core.scale.setScalar(1 * pulse);
+          core.material.emissiveIntensity = 1.2 + Math.sin(t * 1.8) * 0.6;
+          const zoom = 1 + Math.sin(t * 0.12) * 0.08;
+          camera.position.x = Math.cos(t * 0.18) * 420 * zoom;
+          camera.position.z = Math.sin(t * 0.18) * 420 * zoom;
+          camera.position.y = 120 + Math.sin(t * 0.6) * 14;
+          camera.lookAt(0, 0, 0);
+          photoGroup.children.forEach((obj) => {
+            const d = obj.userData;
+            if (!d) return;
+            d.angle += d.speed * 1.25;
+            const x = Math.cos(d.angle) * d.radius;
+            const z = Math.sin(d.angle) * d.radius * 0.92;
+            const y = Math.sin(d.angle * 0.7) * 56 + d.tilt * 48;
+            obj.position.set(x, y, z);
+            obj.lookAt(camera.position);
+            obj.rotation.z = Math.sin(d.angle * 3.1) * 0.05;
+          });
+          positionTextRing(t);
+          starField.rotation.y += 0.0008;
+          renderer.render(scene, camera);
+        }
+
+        // Start animation only if textures ready or after timeout
+        // (initOrbitingPhotos() will call animate via loaded check)
+        // In case textures were already loaded by callbacks, animate() starts there.
+
+        // responsive
+        window.addEventListener("resize", () => {
+          renderer.setSize(window.innerWidth, window.innerHeight);
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.updateProjectionMatrix();
+        });
+      } catch (err) {
+        console.error(err);
+        document.getElementById("loading").textContent =
+          "Lỗi khi khởi tạo cảnh: " + (err && err.message ? err.message : err);
+      }
+    </script>
+  </body>
+</html>
